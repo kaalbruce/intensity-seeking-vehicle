@@ -1,0 +1,6 @@
+*.exe
+*.o
+vehicle
+*.log
+Question.txt
+README.txt
