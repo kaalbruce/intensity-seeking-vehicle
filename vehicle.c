@@ -67,12 +67,12 @@
 #endif
 
 #define BUF  16384
-#define MAXC 1000                       /* max columns, keeps one ROW in one datagram */
+#define MAXC 1000                                           /* max columns, keeps one ROW in one datagram */
 
-static int   R, C;                      /* map size, chosen at run time */
-static int  *grid;                      /* server: intensity field (heap, dynamic) */
-static char *seen;                      /* server: cells the vehicle already used */
-static int   pr = -1, pc = -1;          /* server: vehicle position */
+static int   R, C;                                          /* map size, chosen at run time */
+static int  *grid;                                          /* server: intensity field (heap, dynamic) */
+static char *seen;                                          /* server: cells the vehicle already used */
+static int   pr = -1, pc = -1;                              /* server: vehicle position */
 
 #define IDX(r, c)    ((r) * C + (c))
 #define INSIDE(r, c) ((r) >= 0 && (r) < R && (c) >= 0 && (c) < C)
@@ -81,7 +81,7 @@ static int   pr = -1, pc = -1;          /* server: vehicle position */
 typedef struct {
     SOCKET s;
     int udp;
-    struct sockaddr_in peer;            /* UDP: where replies/requests go */
+    struct sockaddr_in peer;                                /* UDP: where replies/requests go */
     socklen_t plen;
 } Chan;
 
@@ -90,7 +90,7 @@ static int ch_send(Chan *ch, const char *msg)
     int len = (int)strlen(msg), sent = 0;
     if (ch->udp)
         return sendto(ch->s, msg, len, 0, (struct sockaddr *)&ch->peer, ch->plen) == len ? len : -1;
-    while (sent < len) {                /* TCP send() may write only part */
+    while (sent < len) {                                    /* TCP send() may write only part */
         int n = send(ch->s, msg + sent, len - sent, 0);
         if (n <= 0) return -1;
         sent += n;
@@ -102,7 +102,7 @@ static int ch_send(Chan *ch, const char *msg)
 static int ch_recv(Chan *ch, char *buf, int cap)
 {
     int i = 0;
-    if (ch->udp) {                      /* UDP: one datagram = one message */
+    if (ch->udp) {                                          /* UDP: one datagram = one message */
         struct sockaddr_in from;
         socklen_t fl = sizeof from;
         int n = recvfrom(ch->s, buf, cap - 1, 0, (struct sockaddr *)&from, &fl);
@@ -113,7 +113,7 @@ static int ch_recv(Chan *ch, char *buf, int cap)
         buf[strcspn(buf, "\r\n")] = '\0';
         return 1;
     }
-    for (;;) {                          /* TCP: a byte stream, split on '\n' */
+    for (;;) {                                              /* TCP: a byte stream, split on '\n' */
         char c;
         int n = recv(ch->s, &c, 1, 0);
         if (n == 0) return 0;
@@ -174,7 +174,7 @@ static SOCKET open_client(int udp, const char *ip, int port, Chan *ch)
         CLOSESOCK(s);
         return ch->s = INVALID_SOCKET;
     }
-    set_timeout(s, 2000);               /* never hang forever on a lost packet */
+    set_timeout(s, 2000);                                   /* never hang forever on a lost packet */
     return s;
 }
 
@@ -270,7 +270,7 @@ static void handle(const char *req, char *out, int cap)
         snprintf(out + n, cap - n, "\n");
     } else if (!strcmp(cmd, "MOVE")) {
         if (got < 4 || pr < 0)                     snprintf(out, cap, "%ld DENY bad move\n", seq);
-        else if (a == pr && b == pc)               snprintf(out, cap, "%ld OK %d\n", seq, grid[IDX(a, b)]); /* resent (UDP retry) */
+        else if (a == pr && b == pc)               snprintf(out, cap, "%ld OK %d\n", seq, grid[IDX(a, b)]);      /* resent (UDP retry) */
         else if (!INSIDE(a, b))                    snprintf(out, cap, "%ld DENY outside map\n", seq);
         else if (abs(a - pr) > 1 || abs(b - pc) > 1) snprintf(out, cap, "%ld DENY not adjacent\n", seq);
         else if (seen[IDX(a, b)])                  snprintf(out, cap, "%ld DENY no-return rule\n", seq);
@@ -312,7 +312,7 @@ static int run_server(int port, int udp)
         Chan ch;
         memset(&ch, 0, sizeof ch);
         ch.s = ls; ch.udp = 1;
-        for (;;) serve_one(&ch);        /* errors (e.g. Windows ICMP reset) are skipped */
+        for (;;) serve_one(&ch);                            /* errors (e.g. Windows ICMP reset) are skipped */
     }
     for (;;) {
         Chan ch;
@@ -329,7 +329,7 @@ static int run_server(int port, int udp)
 
 /* ================================================================ vehicle === */
 static long  g_seq = 0;
-static Chan *g_inproc = NULL;           /* demo mode: the server is in this process */
+static Chan *g_inproc = NULL;                               /* demo mode: the server is in this process */
 
 /* send one request and wait for the reply with the same seq; resend on UDP loss.
    On success resp holds the reply without its seq number. */
@@ -353,6 +353,7 @@ static int request(Chan *ch, char *resp, int cap, const char *fmt, ...)
                 memmove(resp, body, strlen(body) + 1);
                 return 0;
             }
+
             /* reply to an older resend: ignore it */
         }
         fprintf(stderr, "[vehicle] no reply to '%s' (try %d/%d)\n", cmd, t + 1, tries);
@@ -375,7 +376,7 @@ static int drive_greedy(Chan *ch, int r, int c)
 {
     char resp[BUF];
     size_t N = (size_t)R * C;
-    char *visited = calloc(N, 1);       /* vehicle's own memory */
+    char *visited = calloc(N, 1);                           /* vehicle's own memory */
     int *rr = malloc(sizeof(int) * N), *cc = malloc(sizeof(int) * N), *vv = malloc(sizeof(int) * N);
     int n = 0, cur, v[9], k;
     long long total;
@@ -402,7 +403,7 @@ static int drive_greedy(Chan *ch, int r, int c)
             if (k == 4 || !INSIDE(nr, nc) || v[k] < 0 || visited[IDX(nr, nc)]) continue;
             if (v[k] > bestv) { bestv = v[k]; best = k; }
         }
-        if (best < 0) break;            /* no brighter neighbour: stop */
+        if (best < 0) break;                                /* no brighter neighbour: stop */
         r += best / 3 - 1;
         c += best % 3 - 1;
         if (request(ch, resp, sizeof resp, "MOVE %d %d", r, c) || strncmp(resp, "OK", 2)) {
@@ -438,7 +439,7 @@ static int drive_dp(Chan *ch, int sr, int sc)
     size_t i;
 
     if (!map || !par || !rr || !cc || !vv || !best) return 1;
-    for (r = 0; r < R; r++) {           /* 1. download the map, one row per message */
+    for (r = 0; r < R; r++) {                               /* 1. download the map, one row per message */
         char *p;
         if (request(ch, resp, sizeof resp, "ROW %d", r) || strncmp(resp, "ROW", 3)) {
             fprintf(stderr, "[vehicle] map download failed at row %d\n", r);
@@ -447,7 +448,7 @@ static int drive_dp(Chan *ch, int sr, int sc)
         p = resp + 3;
         for (c = 0; c < C; c++) map[IDX(r, c)] = (int)strtol(p, &p, 10);
     }
-    for (i = 0; i < N; i++) best[i] = NEG;   /* 2. fill the DP table */
+    for (i = 0; i < N; i++) best[i] = NEG;                  /* 2. fill the DP table */
     best[IDX(sr, sc)] = map[IDX(sr, sc)];
     for (r = sr + 1; r < R; r++)
         for (c = 0; c < C; c++)
@@ -459,16 +460,16 @@ static int drive_dp(Chan *ch, int sr, int sc)
                     par[IDX(r, c)] = p;
                 }
             }
-    for (c = 0; c < C; c++)             /* 3. best cell in the last row */
+    for (c = 0; c < C; c++)                                 /* 3. best cell in the last row */
         if (best[IDX(R - 1, c)] != NEG && (end < 0 || best[IDX(R - 1, c)] > best[IDX(R - 1, end)])) end = c;
-    n = R - sr;                         /* 4. walk back through the parents */
+    n = R - sr;                                             /* 4. walk back through the parents */
     for (r = R - 1, c = end; r >= sr; r--) {
         rr[r - sr] = r; cc[r - sr] = c; vv[r - sr] = map[IDX(r, c)];
         if (r > sr) c = par[IDX(r, c)];
     }
     printf("[vehicle] DP optimum = %lld, now driving it\n", best[IDX(R - 1, end)]);
     if (request(ch, resp, sizeof resp, "START %d %d", sr, sc) || sscanf(resp, "OK %d", &cur) != 1) return 1;
-    for (i = 1; i < (size_t)n; i++)     /* 5. drive it */
+    for (i = 1; i < (size_t)n; i++)                         /* 5. drive it */
         if (request(ch, resp, sizeof resp, "MOVE %d %d", rr[i], cc[i]) || strncmp(resp, "OK", 2)) {
             fprintf(stderr, "[vehicle] move refused: %s\n", resp);
             return 1;
@@ -543,7 +544,7 @@ int main(int argc, char **argv)
         if (!ok_size(R, C) || alloc_world()) { fprintf(stderr, "bad size\n"); return 1; }
         build_world(argc >= 9 ? (unsigned)atoi(argv[8]) : 7u);
         print_map(NULL);
-        ls = open_server(udp, "127.0.0.1", 0, &port);            /* any free port */
+        ls = open_server(udp, "127.0.0.1", 0, &port);       /* any free port */
         if (ls == INVALID_SOCKET || open_client(udp, "127.0.0.1", port, &cli) == INVALID_SOCKET) {
             fprintf(stderr, "loopback setup failed\n");
             return 1;
